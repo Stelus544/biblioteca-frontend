@@ -9,10 +9,11 @@ export default function Catalog() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  // Estados para modales de notificación
+  // 🟢 Nuevo estado para la categoría seleccionada (por defecto 'Todas')
+  const [selectedCategory, setSelectedCategory] = useState('Todas');
+
+  // Estados para modales de notificación y edición...
   const [modal, setModal] = useState({ isOpen: false, title: '', message: '', type: 'success' });
-  
-  // Estado para el Modal de Edición de Libro
   const [editModal, setEditModal] = useState(false);
   const [currentBook, setCurrentBook] = useState({
     _id: '',
@@ -42,6 +43,14 @@ export default function Catalog() {
       setLoading(false);
     }
   };
+
+  // 🟢 Extraer dinámicamente todas las categorías existentes sin repetir
+  const categories = ['Todas', ...new Set(books.map((book) => book.categoria).filter(Boolean))];
+
+  // 🟢 Filtrar los libros según la categoría elegida
+  const filteredBooks = selectedCategory === 'Todas' 
+    ? books 
+    : books.filter((book) => book.categoria === selectedCategory);
 
   const handleRequestLoan = async (bookId) => {
     try {
@@ -126,17 +135,14 @@ export default function Catalog() {
 
   const getBookStock = (book) => parseInt(book.stock ?? book.ejemplares ?? book.copias ?? 0, 10);
 
-  // 🟢 FUNCIÓN CORREGIDA PARA LAS PORTADAS
   const getBookCoverUrl = (book) => {
     const rawPath = book?.portada || book?.portadaUrl || book?.imagen;
     if (!rawPath) return 'https://via.placeholder.com/150x200?text=Sin+Portada';
     
-    // Si es un enlace web externo, úsalo tal cual
     if (rawPath.startsWith('http://') || rawPath.startsWith('https://')) {
       return rawPath;
     }
 
-    // Apunta directamente al backend en Render para evitar errores de conexión local
     const backendUrl = 'https://biblioteca-backend-9c1i.onrender.com';
     const cleanPath = rawPath.startsWith('/') ? rawPath : `/${rawPath}`;
     return `${backendUrl}${cleanPath}`;
@@ -153,9 +159,31 @@ export default function Catalog() {
 
       {error && <div className="alert-danger">{error}</div>}
 
+      {/* 🟢 BARRA DE FILTROS POR CATEGORÍA */}
+      <div className="category-filter-bar" style={{ display: 'flex', gap: '8px', overflowX: 'auto', padding: '10px 0', marginBottom: '20px' }}>
+        {categories.map((cat) => (
+          <button
+            key={cat}
+            onClick={() => setSelectedCategory(cat)}
+            style={{
+              padding: '6px 14px',
+              borderRadius: '20px',
+              border: 'none',
+              background: selectedCategory === cat ? '#3b82f6' : '#1e293b',
+              color: '#fff',
+              cursor: 'pointer',
+              fontWeight: selectedCategory === cat ? 'bold' : 'normal',
+              whiteSpace: 'nowrap'
+            }}
+          >
+            {cat}
+          </button>
+        ))}
+      </div>
+
       <div className="books-grid">
-        {books.length > 0 ? (
-          books.map((book) => {
+        {filteredBooks.length > 0 ? (
+          filteredBooks.map((book) => {
             const stock = getBookStock(book);
             const isAvailable = stock > 0;
             const isAdmin = user?.role === 'admin' || user?.rol === 'admin';
@@ -207,11 +235,11 @@ export default function Catalog() {
             );
           })
         ) : (
-          <p className="no-books">No hay libros registrados en el catálogo.</p>
+          <p className="no-books">No hay libros registrados en esta categoría.</p>
         )}
       </div>
 
-      {/* MODAL DE NOTIFICACIONES */}
+      {/* MODAL DE NOTIFICACIONES Y EDICIÓN (Mantiene la misma estructura previa) */}
       {modal.isOpen && (
         <div className="modal-overlay">
           <div className="modal-content">
@@ -223,7 +251,6 @@ export default function Catalog() {
         </div>
       )}
 
-      {/* MODAL DE EDICIÓN DE LIBRO */}
       {editModal && (
         <div className="modal-overlay">
           <div className="modal-content edit-modal-box">
@@ -245,7 +272,6 @@ export default function Catalog() {
                   type="text" 
                   value={currentBook.autor} 
                   onChange={(e) => setCurrentBook({ ...currentBook, autor: e.target.value })} 
-                  placeholder="Ej: Akutami Gege"
                   required 
                 />
               </div>
@@ -256,8 +282,6 @@ export default function Catalog() {
                   rows="3"
                   value={currentBook.descripcion} 
                   onChange={(e) => setCurrentBook({ ...currentBook, descripcion: e.target.value })} 
-                  placeholder="Escribe una breve sinopsis..."
-                  style={{ background: '#0f172a', color: '#fff', border: '1px solid #334155', borderRadius: '6px', padding: '10px', resize: 'vertical', fontFamily: 'inherit' }}
                 />
               </div>
 
@@ -280,7 +304,6 @@ export default function Catalog() {
                     type="text" 
                     value={currentBook.customCategoria} 
                     onChange={(e) => setCurrentBook({ ...currentBook, customCategoria: e.target.value })} 
-                    placeholder="Ej: Filosofía, Arte..." 
                     required 
                   />
                 </div>
@@ -292,7 +315,6 @@ export default function Catalog() {
                   type="text" 
                   value={currentBook.clasificacion} 
                   onChange={(e) => setCurrentBook({ ...currentBook, clasificacion: e.target.value })} 
-                  placeholder="Ej: 823.91, FICCION" 
                 />
               </div>
 
